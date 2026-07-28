@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แบบสำรวจพฤติกรรมการเดินทางภายใน มก.บางเขน</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Sarabun', -apple-system, sans-serif;
+            background-color: #f4f6f8;
+            color: #333;
+            margin: 0;
+            padding: 20px 10px;
+            line-height: 1.6;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        .header-card {
+            background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 100%);
+            color: white;
+            padding: 20px 24px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(27, 94, 32, 0.2);
+        }
+        .header-card h1 { margin: 0 0 6px 0; font-size: 1.3rem; }
+        .header-card p { margin: 0; opacity: 0.9; font-size: 0.9rem; }
+        
+        .step-progress {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            background: #fff;
+            padding: 12px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .step-dot {
+            flex: 1;
+            text-align: center;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #94a3b8;
+            padding: 6px;
+            border-bottom: 3px solid #cbd5e1;
+        }
+        .step-dot.active {
+            color: #2e7d32;
+            border-bottom-color: #2e7d32;
+        }
+
+        .card {
+            background: #ffffff;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+            margin-bottom: 20px;
+        }
+        .section-title {
+            color: #2e7d32;
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+            border-bottom: 2px solid #e8f5e9;
+            padding-bottom: 8px;
+        }
+        .sub-title { font-size: 0.95rem; font-weight: 600; color: #1b5e20; margin: 16px 0 12px 0; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+        .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+        label { font-size: 0.9rem; font-weight: 600; color: #444; }
+        .req { color: #d32f2f; }
+        select, input[type="text"], input[type="number"] {
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-family: 'Sarabun', sans-serif;
+            outline: none;
+            background: #fff;
+        }
+        select:focus, input:focus { border-color: #2e7d32; box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.15); }
+        
+        #map-container { position: relative; margin-top: 14px; }
+        #map { height: 340px; width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; z-index: 1; }
+        .distance-badge {
+            position: absolute; bottom: 12px; right: 12px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 6px 14px; border-radius: 20px;
+            font-size: 0.85rem; color: #1b5e20;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            z-index: 1000; border: 1px solid #c8e6c9; font-weight: 600;
+        }
+
+        .likert-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .likert-table th, .likert-table td { padding: 10px 6px; text-align: center; border-bottom: 1px solid #e2e8f0; }
+        .likert-table th { background-color: #f1f8e9; color: #1b5e20; font-size: 0.85rem; }
+        .likert-table td.question-text { text-align: left; font-size: 0.9rem; width: 52%; }
+        .likert-table input[type="radio"] { accent-color: #2e7d32; width: 18px; height: 18px; cursor: pointer; }
+
+        .btn-group { display: flex; gap: 12px; justify-content: space-between; margin-top: 20px; }
+        .btn {
+            padding: 12px 24px; font-size: 0.95rem; font-weight: 600; border-radius: 8px;
+            border: none; cursor: pointer; transition: all 0.2s;
+        }
+        .btn-next { background-color: #2e7d32; color: white; flex: 1; }
+        .btn-next:hover { background-color: #1b5e20; }
+        .btn-prev { background-color: #e2e8f0; color: #475569; }
+        .btn-prev:hover { background-color: #cbd5e1; }
+        .step-panel { display: none; }
+        .step-panel.active { display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-card">
+        <h1>แบบสำรวจพฤติกรรมการเดินทางภายใน มก.บางเขน</h1>
+        <p>กรุณากรอกข้อมูลทีละส่วน โดยกดปุ่ม "ถัดไป" ด้านล่าง</p>
+    </div>
+
+    <div class="step-progress">
+        <div class="step-dot active" id="dot-1">1. ข้อมูลทั่วไป</div>
+        <div class="step-dot" id="dot-2">2. เส้นทาง (RP)</div>
+        <div class="step-dot" id="dot-3">3. เลือกการเดินทาง (SP)</div>
+        <div class="step-dot" id="dot-4">4. ทัศนคติ</div>
+    </div>
+
+    <form id="surveyForm" onsubmit="handleSubmit(event)">
+
+        <!-- STEP 1: ข้อมูลทั่วไป -->
+        <div class="step-panel active" id="step-1">
+            <div class="card">
+                <div class="section-title">👤 ส่วนที่ 1: ข้อมูลทั่วไปของผู้ตอบแบบสอบถาม</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>1.1 สถานภาพ <span class="req">*</span></label>
+                        <select name="p1_status" required>
+                            <option value="">-- โปรดเลือกสถานภาพ --</option>
+                            <option value="student_undergrad">นิสิตปริญญาตรี</option>
+                            <option value="student_postgrad">นิสิตระดับบัณฑิตศึกษา</option>
+                            <option value="staff">อาจารย์ / บุคลากร มก.</option>
+                            <option value="visitor">บุคคลภายนอก / ผู้มาติดต่อ</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>1.2 เพศ <span class="req">*</span></label>
+                        <select name="p1_gender" required>
+                            <option value="">-- โปรดเลือกเพศ --</option>
+                            <option value="male">ชาย</option>
+                            <option value="female">หญิง</option>
+                            <option value="other">เพศทางเลือก / ไม่ระบุ</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>1.3 ช่วงอายุ <span class="req">*</span></label>
+                        <select name="p1_age_group" required>
+                            <option value="">-- โปรดเลือกช่วงอายุ --</option>
+                            <option value="under_20">ต่ำกว่า 20 ปี</option>
+                            <option value="20_24">20 - 24 ปี</option>
+                            <option value="25_30">25 - 30 ปี</option>
+                            <option value="31_40">31 - 40 ปี</option>
+                            <option value="over_40">41 ปีขึ้นไป</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>1.4 รายได้หรือค่าใช้จ่ายที่ได้รับต่อเดือน <span class="req">*</span></label>
+                        <select name="p1_income" required>
+                            <option value="">-- โปรดเลือกช่วงรายได้ --</option>
+                            <option value="under_5000">ต่ำกว่า 5,000 บาท</option>
+                            <option value="5000_10000">5,000 - 10,000 บาท</option>
+                            <option value="10001_20000">10,001 - 20,000 บาท</option>
+                            <option value="20001_35000">20,001 - 35,000 บาท</option>
+                            <option value="over_35000">มากกว่า 35,000 บาท</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="grid-column: span 2;">
+                        <label>1.5 ยานพาหนะส่วนตัวที่คุณมีใช้งานใน มก. <span class="req">*</span></label>
+                        <select name="p1_own_vehicle" required>
+                            <option value="">-- โปรดเลือกยานพาหนะส่วนตัว --</option>
+                            <option value="none">ไม่มียานพาหนะส่วนตัว</option>
+                            <option value="bicycle">จักรยานปั่นส่วนตัว</option>
+                            <option value="motorcycle">รถจักรยานยนต์ / มอเตอร์ไซค์</option>
+                            <option value="car">รถยนต์ส่วนบุคคล</option>
+                            <option value="electric_scooter">E-Scooter / จักรยานไฟฟ้าส่วนตัว</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="btn-group">
+                <div></div>
+                <button type="button" class="btn btn-next" onclick="nextStep(2)">ถัดไป ➔</button>
+            </div>
+        </div>
+
+        <!-- STEP 2: พฤติกรรมการเดินทางจริง (RP) -->
+        <div class="step-panel" id="step-2">
+            <div class="card">
+                <div class="section-title">🏠 ส่วนที่ 2: พฤติกรรมการเดินทางจริง (RP)</div>
+                <div class="sub-title">2.1 การเดินทางมาจากภายนอกมหาวิทยาลัย</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>ลักษณะที่พักอาศัย <span class="req">*</span></label>
+                        <select name="p2_residence_type" required>
+                            <option value="">-- โปรดเลือกที่พักอาศัย --</option>
+                            <option value="dorm_in">หอพักภายในมหาวิทยาลัย</option>
+                            <option value="dorm_out">หอพักภายนอก / คอนโดรอบ มก.</option>
+                            <option value="home">บ้านพักอาศัยตนเอง</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>เขต/อำเภอ ต้นทางที่พักนอก มก. <span class="req">*</span></label>
+                        <input type="text" name="p2_origin_district" placeholder="เช่น จตุจักร, เมืองนนทบุรี, ลาดพร้าว" required>
+                    </div>
+                    <div class="form-group" style="grid-column: span 2;">
+                        <label>วิธีการเดินทางหลักที่ใช้เดินทางมาจากที่พักถึง มก. <span class="req">*</span></label>
+                        <select name="p2_access_mode" required>
+                            <option value="">-- โปรดเลือกวิธีการเดินทางหลัก --</option>
+                            <option value="bts_srt">รถไฟฟ้า (BTS สายสีเขียว / SRT สายสีแดง)</option>
+                            <option value="public_bus">รถโดยสารประจำทาง (รถเมล์)</option>
+                            <option value="private_motorcycle">รถจักรยานยนต์ส่วนตัว</option>
+                            <option value="private_car">รถยนต์ส่วนตัว</option>
+                            <option value="win_motorcycle">วินมอเตอร์ไซค์รับจ้าง</option>
+                            <option value="walk">เดินเท้าเข้ามหาวิทยาลัย</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="sub-title">2.2 เส้นทางและการเดินทางภายในมหาวิทยาลัย</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>ความถี่ในการเดินทางภายใน มก. <span class="req">*</span></label>
+                        <select name="p2_frequency" required>
+                            <option value="">-- โปรดเลือกความถี่ --</option>
+                            <option value="daily">ทุกวัน (5-7 วัน/สัปดาห์)</option>
+                            <option value="frequent">บ่อยครั้ง (3-4 วัน/สัปดาห์)</option>
+                            <option value="sometimes">บางครั้ง (1-2 วัน/สัปดาห์)</option>
+                            <option value="rarely">นานๆ ครั้ง (2-3 ครั้ง/เดือน)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>ยานพาหนะหลักที่ใช้เดินทางใน มก. ปัจจุบัน <span class="req">*</span></label>
+                        <select name="p2_current_primary_mode" required>
+                            <option value="">-- โปรดเลือกยานพาหนะหลัก --</option>
+                            <option value="walk">เดินเท้า</option>
+                            <option value="ku_bus">รถสวัสดิการ มก. (รถตะไล)</option>
+                            <option value="win">วินมอเตอร์ไซค์รับจ้าง</option>
+                            <option value="own_bike">รถจักรยาน / สกู๊ตเตอร์ส่วนตัว</option>
+                            <option value="own_motorcycle">รถจักรยานยนต์ส่วนตัว</option>
+                            <option value="own_car">รถยนต์ส่วนตัว</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>🟢 จุดเริ่มต้นเดินทางภายใน มก. <span class="req">*</span></label>
+                        <select id="origin_select" name="p2_incampus_origin" required>
+                            <option value="">-- โปรดเลือกจุดเริ่มต้น --</option>
+                            <option value="bts_gate">ประตู BTS มหาวิทยาลัยเกษตรศาสตร์</option>
+                            <option value="ngamwongwan_gate1">ประตูงามวงศ์วาน 1</option>
+                            <option value="ngamwongwan_gate2">ประตูงามวงศ์วาน 2</option>
+                            <option value="ngamwongwan_gate3">ประตูงามวงศ์วาน 3</option>
+                            <option value="vibhavadi_gate">ประตูวิภาวดีรังสิต</option>
+                            <option value="phahonyothin_gate">ประตูพหลโยธิน 2</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>🔴 จุดหมายปลายทาง <span class="req">*</span></label>
+                        <select id="dest_select" name="p2_incampus_dest" required>
+                            <option value="">-- โปรดเลือกจุดหมายปลายทาง --</option>
+                            <option value="eng_faculty">คณะวิศวกรรมศาสตร์</option>
+                            <option value="sci_faculty">คณะวิทยาศาสตร์</option>
+                            <option value="bus_faculty">คณะบริหารธุรกิจ</option>
+                            <option value="hum_faculty">คณะมนุษยศาสตร์</option>
+                            <option value="agr_faculty">คณะเกษตร</option>
+                            <option value="ku_library">สำนักหอสมุด มก.</option>
+                            <option value="ku_canteen">บาร์ใหม่ (ศูนย์อาหารกลาง 1)</option>
+                            <option value="lh4_building">อาคารเรียนรวม (LH4)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <input type="hidden" id="p2_calc_distance_m" name="p2_calc_distance_m" value="0">
+
+                <div id="map-container">
+                    <div id="map"></div>
+                    <div class="distance-badge" id="distance_display">📍 ระยะทางประมาณ: <b>-</b> เมตร</div>
+                </div>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn btn-prev" onclick="prevStep(2)">⬅ ย้อนกลับ</button>
+                <button type="button" class="btn btn-next" onclick="nextStep(3)">ถัดไป ➔</button>
+            </div>
+        </div>
+
+        <!-- STEP 3: เลือกรูปแบบการเดินทาง (SP) -->
+        <div class="step-panel" id="step-3">
+            <div class="card">
+                <div class="section-title">🚌 ส่วนที่ 3: สถานการณ์การตัดสินใจเลือกรูปแบบการเดินทาง (SP)</div>
+                <p style="font-size:0.9rem; color:#555; margin-bottom: 16px;">
+                    สมมติว่าท่านกำลังจะเดินทางจากจุดเริ่มต้นไปยังจุดหมายปลายทางที่ท่านเลือกในส่วนที่ 2 โปรดพิจารณาเงื่อนไขค่าบริการและเวลาเดินทาง แล้วเลือกยานพาหนะที่ท่านจะเลือกใช้มากที่สุด:
+                </p>
+
+                <div class="form-group">
+                    <label>ท่านตัดสินใจเลือกใช้รูปแบบการเดินทางใด? <span class="req">*</span></label>
+                    <select name="p3_chosen_mode" required>
+                        <option value="">-- โปรดเลือกรูปแบบการเดินทาง --</option>
+                        <option value="walk">1. เดินเท้า (Walk) - [ค่าใช้จ่าย: 0 บาท | เวลารอ: 0 นาที | เวลาเดินทาง: 10-12 นาที]</option>
+                        <option value="ku_bus">2. รถตะไล KU Bus - [ค่าใช้จ่าย: ฟรี | เวลารอ: 8 นาที | เวลาเดินทาง: 5 นาที]</option>
+                        <option value="win_ev">3. วินมอเตอร์ไซค์ EV - [ค่าใช้จ่าย: 20 บาท | เวลารอ: 2 นาที | เวลาเดินทาง: 2 นาที]</option>
+                        <option value="scooter">4. E-Scooter / จักรยานปั่น - [ค่าใช้จ่าย: 10 บาท | เวลารอ: 3 นาที | เวลาเดินทาง: 4 นาที]</option>
+                        <option value="private_mode">5. ยานพาหนะส่วนตัว (รถยนต์/มอเตอร์ไซค์/จักรยานส่วนตัว)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn btn-prev" onclick="prevStep(3)">⬅ ย้อนกลับ</button>
+                <button type="button" class="btn btn-next" onclick="nextStep(4)">ถัดไป ➔</button>
+            </div>
+        </div>
+
+        <!-- STEP 4: ทัศนคติและความคิดเห็น -->
+        <div class="step-panel" id="step-4">
+            <div class="card">
+                <div class="section-title">📊 ส่วนที่ 4: ทัศนคติและความคิดเห็นต่อระบบการเดินทาง</div>
+                <p style="font-size:0.85rem; color:#666;">(ระดับความเห็นด้วย: 1 = ไม่เห็นด้วยอย่างยิ่ง, 5 = เห็นด้วยอย่างยิ่ง)</p>
+
+                <table class="likert-table">
+                    <thead>
+                        <tr>
+                            <th style="text-align: left;">ข้อความประเด็นความคิดเห็น</th>
+                            <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="question-text">4.1 ระบบขนส่งที่มีประสิทธิภาพช่วยให้วางแผนเวลาเรียน/ทำงานได้ดีขึ้น <span class="req">*</span></td>
+                            <td><input type="radio" name="p4_q1" value="1" required></td>
+                            <td><input type="radio" name="p4_q1" value="2"></td>
+                            <td><input type="radio" name="p4_q1" value="3"></td>
+                            <td><input type="radio" name="p4_q1" value="4"></td>
+                            <td><input type="radio" name="p4_q1" value="5"></td>
+                        </tr>
+                        <tr>
+                            <td class="question-text">4.2 ความตรงต่อเวลาและความถี่ของรถตะไลมีผลต่อการเลือกใช้งาน <span class="req">*</span></td>
+                            <td><input type="radio" name="p4_q2" value="1" required></td>
+                            <td><input type="radio" name="p4_q2" value="2"></td>
+                            <td><input type="radio" name="p4_q2" value="3"></td>
+                            <td><input type="radio" name="p4_q2" value="4"></td>
+                            <td><input type="radio" name="p4_q2" value="5"></td>
+                        </tr>
+                        <tr>
+                            <td class="question-text">4.3 อัตราค่าบริการขนส่งมวลชนภายใน มก. ในปัจจุบันมีความเหมาะสม <span class="req">*</span></td>
+                            <td><input type="radio" name="p4_q3" value="1" required></td>
+                            <td><input type="radio" name="p4_q3" value="2"></td>
+                            <td><input type="radio" name="p4_q3" value="3"></td>
+                            <td><input type="radio" name="p4_q3" value="4"></td>
+                            <td><input type="radio" name="p4_q3" value="5"></td>
+                        </tr>
+                        <tr>
+                            <td class="question-text">4.4 สภาพทางเท้าและเลนจักรยานในปัจจุบันมีความสะดวกและปลอดภัย <span class="req">*</span></td>
+                            <td><input type="radio" name="p4_q4" value="1" required></td>
+                            <td><input type="radio" name="p4_q4" value="2"></td>
+                            <td><input type="radio" name="p4_q4" value="3"></td>
+                            <td><input type="radio" name="p4_q4" value="4"></td>
+                            <td><input type="radio" name="p4_q4" value="5"></td>
+                        </tr>
+                        <tr>
+                            <td class="question-text">4.5 ท่านยินดีเปลี่ยนมาใช้ยานพาหนะไฟฟ้า (EV) เพื่อลดมลพิษใน มก. <span class="req">*</span></td>
+                            <td><input type="radio" name="p4_q5" value="1" required></td>
+                            <td><input type="radio" name="p4_q5" value="2"></td>
+                            <td><input type="radio" name="p4_q5" value="3"></td>
+                            <td><input type="radio" name="p4_q5" value="4"></td>
+                            <td><input type="radio" name="p4_q5" value="5"></td>
+                        </tr>
+                        <tr>
+                            <td class="question-text">4.6 ควรมีแอปพลิเคชันติดตามตำแหน่งรถตะไลแบบ Real-Time <span class="req">*</span></td>
+                            <td><input type="radio" name="p4_q6" value="1" required></td>
+                            <td><input type="radio" name="p4_q6" value="2"></td>
+                            <td><input type="radio" name="p4_q6" value="3"></td>
+                            <td><input type="radio" name="p4_q6" value="4"></td>
+                            <td><input type="radio" name="p4_q6" value="5"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn btn-prev" onclick="prevStep(4)">⬅ ย้อนกลับ</button>
+                <button type="submit" class="btn btn-next" style="background-color:#1b5e20;">บันทึกและดาวน์โหลด CSV 💾</button>
+            </div>
+        </div>
+
+    </form>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    // สลับหน้า Multi-Step Form พร้อมตรวจสอบการกรอกข้อมูลครบถ้วน
+    function nextStep(current) {
+        const currentPanel = document.getElementById('step-' + current);
+        const inputs = currentPanel.querySelectorAll('input[required], select[required]');
+        
+        let valid = true;
+        inputs.forEach(input => {
+            if (!input.checkValidity()) {
+                input.reportValidity();
+                valid = false;
+                return;
+            }
+        });
+
+        if (!valid) return;
+
+        currentPanel.classList.remove('active');
+        document.getElementById('dot-' + current).classList.remove('active');
+
+        const nextStepNum = current + 1;
+        document.getElementById('step-' + nextStepNum).classList.add('active');
+        document.getElementById('dot-' + nextStepNum).classList.add('active');
+
+        // เมื่อสลับมาหน้า 2 (แผนที่) ให้สั่งรีเฟรชขนาดแผนที่และวาดเส้น
+        if (nextStepNum === 2) {
+            setTimeout(() => {
+                map.invalidateSize();
+                updateMapAndDistance();
+            }, 200);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function prevStep(current) {
+        document.getElementById('step-' + current).classList.remove('active');
+        document.getElementById('dot-' + current).classList.remove('active');
+
+        const prevStepNum = current - 1;
+        document.getElementById('step-' + prevStepNum).classList.add('active');
+        document.getElementById('dot-' + prevStepNum).classList.add('active');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // พิกัดสถานที่ภายใน มก.บางเขน
+    const locationCoords = {
+        "bts_gate": [13.8475, 100.5732],
+        "ngamwongwan_gate1": [13.8465, 100.5680],
+        "ngamwongwan_gate2": [13.8450, 100.5665],
+        "ngamwongwan_gate3": [13.8435, 100.5650],
+        "vibhavadi_gate": [13.8430, 100.5645],
+        "phahonyothin_gate": [13.8500, 100.5740],
+        "eng_faculty": [13.8452, 100.5714],
+        "sci_faculty": [13.8462, 100.5710],
+        "bus_faculty": [13.8485, 100.5725],
+        "hum_faculty": [13.8440, 100.5700],
+        "agr_faculty": [13.8470, 100.5715],
+        "ku_library": [13.8482, 100.5688],
+        "ku_canteen": [13.8480, 100.5695],
+        "lh4_building": [13.8458, 100.5690]
+    };
+
+    const map = L.map('map').setView([13.8460, 100.5700], 16);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    const iconA = L.divIcon({
+        html: '<div style="background:#2e7d32;color:white;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:bold;box-shadow:0 2px 5px rgba(0,0,0,0.3);">A</div>',
+        className: '', iconSize: [26, 26]
+    });
+    const iconB = L.divIcon({
+        html: '<div style="background:#c62828;color:white;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:bold;box-shadow:0 2px 5px rgba(0,0,0,0.3);">B</div>',
+        className: '', iconSize: [26, 26]
+    });
+
+    let markerA = null, markerB = null;
+    let routeLine = L.polyline([], { color: '#2e7d32', weight: 4, dashArray: '6, 8' }).addTo(map);
+
+    function updateMapAndDistance() {
+        const originKey = document.getElementById('origin_select').value;
+        const destKey = document.getElementById('dest_select').value;
+
+        if (originKey && destKey && locationCoords[originKey] && locationCoords[destKey]) {
+            const posA = locationCoords[originKey];
+            const posB = locationCoords[destKey];
+
+            if (markerA) markerA.setLatLng(posA);
+            else markerA = L.marker(posA, {icon: iconA}).addTo(map);
+
+            if (markerB) markerB.setLatLng(posB);
+            else markerB = L.marker(posB, {icon: iconB}).addTo(map);
+
+            routeLine.setLatLngs([posA, posB]);
+            map.fitBounds([posA, posB], { padding: [40, 40] });
+
+            const distanceMeters = Math.round(map.distance(posA, posB));
+            document.getElementById('distance_display').innerHTML = `📍 ระยะทางประมาณ: <b>${distanceMeters}</b> เมตร`;
+            document.getElementById('p2_calc_distance_m').value = distanceMeters;
+        }
+    }
+
+    document.getElementById('origin_select').addEventListener('change', updateMapAndDistance);
+    document.getElementById('dest_select').addEventListener('change', updateMapAndDistance);
+// 1. ฟังก์ชันสลับหน้าแบบสอบถาม + สลับขีดสีเขียวด้านบน
+    function nextStep(stepNumber) {
+        document.querySelectorAll('.step-panel').forEach(el => {
+            el.classList.remove('active');
+            el.style.display = 'none';
+        });
+        
+        const targetStep = document.getElementById(`step-${stepNumber}`);
+        if (targetStep) {
+            targetStep.classList.add('active');
+            targetStep.style.display = 'block';
+            window.scrollTo(0, 0);
+        } else {
+            console.error(`หา id="step-${stepNumber}" ไม่เจอ`);
+        }
+
+        document.querySelectorAll('.step-dot').forEach(el => {
+            el.classList.remove('active');
+        });
+
+        const targetDot = document.getElementById(`dot-${stepNumber}`);
+        if (targetDot) {
+            targetDot.classList.add('active');
+        } else {
+            console.error(`หา id="dot-${stepNumber}" ไม่เจอ`);
+        }
+    }
+
+    // 2. ฟังก์ชันส่งแบบสอบถามเข้า Discord และดาวน์โหลด CSV
+    function handleSubmit(e) {
+        e.preventDefault();
+
+        const formData = new FormData(e.target);
+        const data = Object.fromEntries(formData.entries());
+
+        const headers = Object.keys(data).join(",");
+        const values = Object.values(data).map(val => `"${val}"`).join(",");
+        const csvContent = "\uFEFF" + headers + "\n" + values;
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `survey_result_${Date.now()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        const DISCORD_WEBHOOK_URL = "https://discordapp.com/api/webhooks/1531540229679349800/Zza46LQnvvrHAUcj1Jaytf59ACyZ7lmpLfXuLv5aJ7343uv7VrX6rZ-DemxvpQ3oNUoo";
+
+        let details = "";
+        for (const [key, value] of Object.entries(data)) {
+            details += `• **${key}:** ${value}\n`;
+        }
+
+        const payload = {
+            content: `📩 **มีผู้ตอบแบบสอบถามใหม่!**\n${details}`
+        };
+
+        fetch(DISCORD_WEBHOOK_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        }).then(() => {
+            alert("✅ บันทึกข้อมูลและส่งแบบสอบถามเรียบร้อยแล้วครับ!");
+        }).catch(err => {
+            console.error("Discord Error:", err);
+            alert("✅ บันทึกข้อมูลและดาวน์โหลด CSV เรียบร้อยแล้วครับ!");
+        });
+    }
+</script>
+</body>
+</html>
